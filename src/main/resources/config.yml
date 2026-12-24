@@ -1,0 +1,141 @@
+# Identifiant de CE serveur. En réseau, il doit être différent sur chaque serveur.
+server-id: serveur1
+
+storage:
+  # SQLITE (un seul serveur), MYSQL ou MARIADB (obligatoire en réseau)
+  type: SQLITE
+  host: localhost
+  port: 3306
+  database: novaprofil
+  username: root
+  password: ''
+  # Options ajoutées à l'adresse de connexion
+  options: useSSL=false&characterEncoding=utf8
+  autosave-seconds: 300
+  # Durée après laquelle un profil resté verrouillé par un serveur planté est libéré.
+  lock-seconds: 60
+
+# Facultatif, réseau seulement : accélère le passage d'un serveur à l'autre
+# et prévient les autres serveurs des créations et suppressions de profils.
+redis:
+  enabled: false
+  host: localhost
+  port: 6379
+  password: ''
+  channel: novaprofil
+
+profiles:
+  # Plus : permission novaprofil.slots.<nombre>
+  default-slots: 2
+  # Un ancien joueur reçoit un premier profil qui garde son UUID Minecraft, donc ses données.
+  migrate-existing-players: true
+  switch-cooldown-seconds: 0
+  # Interdit le changement pendant X secondes après un combat entre joueurs. 0 = désactivé.
+  combat-seconds: 0
+
+name:
+  # RANDOM ou MANUAL
+  mode: RANDOM
+  # En mode RANDOM, clic droit pour choisir son nom.
+  allow-custom-name: false
+  pattern: '^[A-Za-z0-9_]{3,16}$'
+  random: [Shadow, Frost, Dragon, Phoenix, Storm, Ember, Nova, Orion, Titan, Raven, Comet, Falcon, Onyx, Blaze, Lunar, Solar, Viper, Atlas, Echo, Zephyr]
+
+display:
+  # true : le nom visible (chat, liste des joueurs) devient celui du profil.
+  change-minecraft-name: false
+
+restrictions:
+  allow-same-account-on-island: false
+  allow-self-invitation: false
+
+data:
+  statistics: true
+  # Solde Vault séparé par profil. En réseau, l'économie doit être partagée entre les serveurs.
+  economy: true
+  # Sans effet sur l'argent d'EcoBits, qui suit data.eco et le solde de départ réglé dans EcoBits.
+  economy-starting-balance: 0
+  # Données d'EcoSkills, EcoPets, EcoQuests, EcoCollections, EcoBits... séparées par profil.
+  eco: true
+  # Permissions LuckPerms propres à chaque profil : celles que donnent les quêtes, par exemple.
+  # * remplace n'importe quoi. Exemple : permissions: ['shopsword', 'quete.*']
+  # Les grades, et les permissions absentes de cette liste, restent communs au compte.
+  permissions: []
+
+teleport:
+  # Après un changement de profil : SPAWN ou LAST_POSITION
+  on-switch: SPAWN
+  # Commande exécutée par le joueur, sans /. Si elle n'existe pas : spawn du monde principal.
+  spawn-command: spawn
+
+# Commandes de la console, sans /, à chaque chargement d'un profil (connexion et changement de profil).
+# {player} = pseudo, {profile} = nom du profil, {mode} = mode du profil. Exemple, pour qu'un nouveau profil
+# ait tout de suite un objet d'ItemJoin (ItemJoin ne le redonne pas à celui qui l'a déjà) :
+#   commands-on-load: ['itemjoin get SkyblockProfile {player}']
+commands-on-load: []
+
+deletion:
+  retention-days: 180
+  automatic-purge: false
+
+logs:
+  retention-days: 360
+
+menu:
+  title: '&8Mes profils'
+  size: 27
+  # Emplacements d'inventaire ; leur nombre est aussi le maximum de profils par compte.
+  slots: [10, 11, 12, 13, 14, 15, 16]
+  active:
+    material: NETHER_STAR
+    name: '&a{name} &7(actif)'
+    lore: ['&7Créé le {date}', '', '&eClic droit : supprimer']
+  profile:
+    material: PLAYER_HEAD
+    name: '&f{name}'
+    lore: ['&7Créé le {date}', '', '&eClic gauche : jouer', '&eClic droit : supprimer']
+  overflow:
+    material: BARRIER
+    name: '&c{name} &7(verrouillé)'
+    lore: ['&7Ton grade ne donne plus accès à ce profil.', '&7Rien n''est supprimé.']
+  available:
+    material: LIME_DYE
+    name: '&aCréer un profil'
+    lore: ['&7Emplacement disponible']
+  locked:
+    material: GRAY_DYE
+    name: '&cEmplacement verrouillé'
+    lore: ['&7Débloque-le avec un grade supérieur.']
+  confirm-create-title: '&8Créer ce profil ?'
+  confirm-delete-title: '&8Supprimer ce profil ?'
+  confirm-create:
+    material: LIME_WOOL
+    name: '&aCréer {name}'
+    lore: []
+  confirm-delete:
+    material: RED_WOOL
+    name: '&cSupprimer {name}'
+    lore: ['&7Tu perds l''accès à ce profil.', '&cSon île est démantelée pour tous ses membres.']
+  cancel:
+    material: ARROW
+    name: '&7Annuler'
+    lore: []
+
+messages:
+  prefix: '&b[Profils] &r'
+  loading: '&7Chargement de ton profil...'
+  must-choose: '&eChoisis ou crée un profil pour jouer.'
+  not-ready: '&cTon profil est en cours de chargement.'
+  switched: '&aProfil &f{name} &aactivé.'
+  created: '&aProfil &f{name} &acréé.'
+  deleted: '&aProfil &f{name} &asupprimé.'
+  type-name: '&eÉcris le nom du profil dans le chat, ou &fannuler&e.'
+  name-invalid: '&cCe nom n''est pas autorisé.'
+  name-taken: '&cTu as déjà un profil avec ce nom.'
+  no-slot: '&cTu n''as plus d''emplacement disponible.'
+  dead: '&cTu ne peux pas changer de profil en étant mort.'
+  cooldown: '&cAttends encore {seconds} s avant de changer de profil.'
+  combat: '&cTu es en combat : attends encore {seconds} s.'
+  error: '&cUne erreur est survenue. Rien n''a été perdu ; reconnecte-toi ou préviens un administrateur.'
+  storage-down: '&cProfils indisponibles pour le moment. Réessaie dans quelques minutes.'
+  lock-lost: '&cTon profil a été chargé sur un autre serveur. Reconnecte-toi.'

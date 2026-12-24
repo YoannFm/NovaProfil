@@ -1,0 +1,30 @@
+name: NovaProfil
+version: '${project.version}'
+main: fr.novadev.novaprofil.NovaProfil
+api-version: '1.16'
+author: NovaDev
+description: Plusieurs profils indépendants par compte Minecraft.
+softdepend: [Vault, CMI, eco, LuckPerms, PlaceholderAPI]
+libraries:
+  - redis.clients:jedis:5.2.0
+
+commands:
+  profile:
+    description: Ouvre le menu des profils.
+    aliases: [profil, profiles]
+  novaprofil:
+    description: Administration de NovaProfil.
+    permission: novaprofil.admin
+    usage: '/novaprofil list <joueur> | mode <joueur> <profil> <mode> | purge [confirm] | reload'
+
+permissions:
+  novaprofil.admin:
+    description: Consulter les profils et recharger la configuration.
+    default: op
+  novaprofil.purge:
+    description: Purger les données de profils supprimés dont la durée de conservation est dépassée.
+    default: op
+  novaprofil.modes.bypass:
+    description: Ignorer les fonctions, commandes et objets bloqués par le mode du profil (modes.yml).
+    default: false
+  # novaprofil.slots.<nombre> : nombre total de profils autorisés (le plus grand l'emporte).

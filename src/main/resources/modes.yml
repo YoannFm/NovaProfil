@@ -1,0 +1,87 @@
+# Modes de profil (Normal, Ironman...). Pris en compte par /novaprofil reload.
+# Ajoute autant de modes que tu veux dans « modes » : copie un bloc, change son identifiant, règle-le.
+# Tout ce qui n'est pas écrit dans un mode est autorisé.
+
+# false : plus aucun choix ni aucune règle. Les modes déjà choisis restent enregistrés.
+enabled: true
+
+# Mode des anciens joueurs, et des profils dont le mode a été retiré de ce fichier.
+default: normal
+
+# false : le joueur ne choisit pas, chaque nouveau profil a le mode par défaut.
+choose-on-create: true
+
+# Contexte donné à LuckPerms avec le mode du profil actif. Vide = désactivé. Exemples :
+#   /lp group default permission set <permission> false profile-mode=ironman
+#   /lp group default meta setprefix 10 "&7[Ironman] " profile-mode=ironman
+luckperms-context: profile-mode
+
+# Avec display.change-minecraft-name (config.yml) : nom affiché. {tag} = tag du mode, {name} = nom du profil.
+display-format: '{tag}{name}'
+
+# La permission novaprofil.modes.bypass (personne par défaut, même pas les OP) ignore
+# les fonctions, commandes et objets bloqués, mais pas la règle d'île.
+
+modes:
+  # Identifiant du mode, en minuscules. Il est enregistré dans les profils : ne le change plus ensuite.
+  normal:
+    name: '&aNormal'
+    tag: ''
+    # Permission nécessaire pour choisir ce mode. Vide = tout le monde.
+    permission: ''
+    # Modes que le joueur peut prendre ensuite. [] = son choix est définitif.
+    convert-to: []
+    # Avec qui partager une île : SOLO (personne), ALL (tout le monde), ou des modes : IRONMAN, [ironman, normal]...
+    # Les deux profils doivent s'accepter.
+    island: ALL
+    # De qui ramasser les objets jetés au sol : mêmes valeurs.
+    pickup: ALL
+    # Fonctions bloquées dans les plugins adaptés à NovaProfil : bazaar (DeluxeBazaar), auctions (DeluxeAuctions).
+    blocked-features: []
+    # Commandes bloquées, sans /. Les autres noms de la même commande sont bloqués aussi.
+    blocked-commands: []
+    # Commandes que les AUTRES ne peuvent pas utiliser en écrivant le pseudo de ce joueur.
+    blocked-commands-from-others: []
+    item:
+      slot: 11
+      material: GRASS_BLOCK
+      name: '&aNormal'
+      lore: ['&7Toutes les fonctions du serveur.']
+
+  ironman:
+    name: '&fIronman'
+    tag: '&7[Ironman] &f'
+    permission: ''
+    convert-to: [normal]
+    island: IRONMAN
+    pickup: SOLO
+    blocked-features: [bazaar, auctions]
+    blocked-commands: [ah, auction, auctions, auctionhouse, hdv, trade, pay, cmi pay, cmi trade]
+    blocked-commands-from-others: [trade, pay, cmi pay, cmi trade]
+    item:
+      slot: 15
+      material: IRON_CHESTPLATE
+      name: '&fIronman'
+      lore: ['&7Tu te débrouilles seul :', '&7ni bazaar, ni enchères, ni échanges.']
+
+menu:
+  # Menu du choix d'un mode, agrandi tout seul si besoin (53 modes au plus). Un mode dont l'emplacement manque ou est déjà pris va au premier libre.
+  size: 27
+  create-title: '&8Quel mode de jeu ?'
+  convert-title: '&8Changer de mode'
+  cancel-slot: 22
+  # Lignes ajoutées sous les profils.
+  mode-lore: ['&7Mode : {mode}']
+  # Ajoutées en plus si le joueur peut changer le mode du profil.
+  convert-lore: ['&eMaj + clic gauche : changer de mode']
+  confirm-convert-title: '&8Changer de mode ?'
+  confirm-convert:
+    material: LIME_WOOL
+    name: '&aPasser {name} en {mode}'
+    lore: ['&cTu ne pourras peut-être pas revenir en arrière.']
+
+messages:
+  mode-blocked: '&cTon profil {mode} &cn''a pas accès à cette fonction.'
+  mode-target-blocked: '&cImpossible : {player} joue sur un profil {mode}&c.'
+  mode-changed: '&aLe profil &f{name} &aest maintenant en mode {mode}&a.'
+  mode-refused: '&cChangement refusé : ce profil partage une île avec des joueurs que le mode {mode} &cn''accepte pas.'
