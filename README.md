@@ -4,6 +4,8 @@ Plusieurs profils de jeu indépendants par compte Minecraft, avec des modes de j
 
 Un joueur ouvre `/profile`, crée un profil, et repart de zéro : autre inventaire, autre argent, autre progression. Il revient à l'ancien quand il veut et retrouve tout comme il l'avait laissé.
 
+Documentation complète : [PDF](docs/pdf/NovaProfil%20-%20Documentation%20complete.pdf).
+
 ## Ce qui est séparé par profil
 
 | Donnée | Condition |
