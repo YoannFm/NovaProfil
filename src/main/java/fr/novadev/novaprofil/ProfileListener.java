@@ -79,7 +79,7 @@ final class ProfileListener implements Listener {
         Session session = manager.session((Player) event.getWhoClicked());
         if (session != null && session.openMenu == holder)
             // Tick suivant : Bukkit interdit d'ouvrir un inventaire pendant un clic.
-            manager.main(() -> {
+            manager.main(session.player, () -> {
                 if (session.openMenu == holder)
                     ((Menus.Menu) holder).click(event.getRawSlot(), event.getClick());
             });
@@ -100,7 +100,7 @@ final class ProfileListener implements Listener {
         if (!(holder instanceof Menus.Menu) || session == null || session.openMenu != holder)
             return;
         session.openMenu = null;
-        manager.main(() -> {
+        manager.main(session.player, () -> {
             // Fermer le menu ne permet pas de jouer sans profil.
             if (session.state == State.WAITING && session.openMenu == null && !session.naming && session.player.isOnline())
                 Menus.openMain(manager, session);
@@ -122,7 +122,7 @@ final class ProfileListener implements Listener {
         }
         event.setCancelled(true);
         String name = event.getMessage().trim();
-        manager.main(() -> {
+        manager.main(session.player, () -> {
             if (!session.naming || (session.state != State.READY && session.state != State.WAITING))
                 return;
             if (name.equalsIgnoreCase("annuler")) {

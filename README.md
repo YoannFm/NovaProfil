@@ -34,11 +34,13 @@ Le mode actif est aussi donné à LuckPerms comme contexte :
 
 ## Installation
 
-Il faut un serveur Spigot ou Paper. Versions visées : 1.17 à 26.x.
+Il faut un serveur Spigot, Paper ou Folia. Versions visées : 1.17 à 26.x.
 
 1. Mets le jar dans `plugins/` et démarre le serveur.
 2. Règle `config.yml` et `modes.yml` dans `plugins/NovaProfil/`.
 3. Tape `/novaprofil reload`. Le stockage et Redis demandent un redémarrage.
+
+Sous Folia, le Vault d'origine ne se charge pas : prends [Vault 1.7.3-folia](https://github.com/YoannFM/Vault/releases), ou un plugin d'économie qui sépare l'argent lui-même avec l'API (NovaEssentials le fait).
 
 Vault, LuckPerms, PlaceholderAPI et eco sont facultatifs. Par défaut, un joueur déjà connu du serveur reçoit un premier profil qui garde ses données.
 
@@ -46,7 +48,9 @@ Vault, LuckPerms, PlaceholderAPI et eco sont facultatifs. Par défaut, un joueur
 
 ### Stockage et réseau
 
-SQLite par défaut, sans rien à régler. Pour plusieurs serveurs, utilise MySQL ou MariaDB, avec un `server-id` différent sur chacun. Redis est facultatif et accélère le passage d'un serveur à l'autre.
+SQLite par défaut, sans rien à régler. Pour plusieurs serveurs, utilise MySQL ou MariaDB, avec un `server-id` différent sur chacun (vide = nom donné au démarrage par la variable `NOVA_SERVER_ID` ou `-Dnova.server-id`). Redis est facultatif et accélère le passage d'un serveur à l'autre.
+
+Spigot, Paper et Folia peuvent être mélangés dans un même réseau, avec la même version de Minecraft partout (1.21.5 et plus). Avec deux versions différentes, le joueur peut rester bloqué au chargement (sans rien perdre).
 
 ## Commandes
 
@@ -76,7 +80,15 @@ Avec PlaceholderAPI :
 
 ## Compatibilité
 
-Une île, une vente ou une enchère n'est propre au profil que si son plugin utilise l'API de NovaProfil. Les versions d'origine de SuperiorSkyblock2, DeluxeBazaar et DeluxeAuctions ne le font pas : il faut des versions adaptées, qui ne sont pas dans ce dépôt.
+Une île, une vente ou une enchère n'est propre au profil que si son plugin utilise l'API de NovaProfil. Les versions d'origine de SuperiorSkyblock2, DeluxeBazaar et DeluxeAuctions ne le font pas : utilise ces versions adaptées, non officielles et sous licence GPL-3.0 comme les originaux.
+
+| Plugin | Version adaptée | Original |
+|---|---|---|
+| SuperiorSkyblock2 | [YoannFM/SuperiorSkyblock2](https://github.com/YoannFM/SuperiorSkyblock2/tree/novaprofil) | [BG-Software-LLC](https://github.com/BG-Software-LLC/SuperiorSkyblock2) |
+| DeluxeBazaar | [YoannFM/DeluxeBazaar](https://github.com/YoannFM/DeluxeBazaar/tree/novaprofil) | [sedatcakmak](https://github.com/sedatcakmak/DeluxeBazaar) |
+| DeluxeAuctions | [YoannFM/DeluxeAuctions](https://github.com/YoannFM/DeluxeAuctions/tree/novaprofil) | [sedatcakmak](https://github.com/sedatcakmak/DeluxeAuctions) |
+
+Le fork de SuperiorSkyblock2 change aussi la banque et les améliorations d'île : voir son [MODIFICATIONS.md](https://github.com/YoannFM/SuperiorSkyblock2/blob/novaprofil/MODIFICATIONS.md).
 
 ## API
 

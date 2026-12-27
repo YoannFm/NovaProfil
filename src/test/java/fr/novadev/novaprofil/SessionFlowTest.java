@@ -232,6 +232,30 @@ class SessionFlowTest {
     }
 
     @Test
+    void laSauvegardeAutomatiqueEcritTousLesJoueurs() throws Exception {
+        Session session = joinAndCreate("Shadow");
+        PlayerMock other = newPlayer("Autre");
+        manager.join(other);
+        Session second = manager.session(other);
+        await(() -> second.state == State.WAITING);
+        manager.create(second, "Frost");
+        await(() -> second.state == State.READY);
+        player.getInventory().addItem(new ItemStack(Material.DIAMOND, 4));
+        manager.autosave();
+        try (Storage reader = new Storage("jdbc:sqlite:" + dir.resolve("t.db"), "", "", "s2", 60_000)) {
+            await(() -> saved(reader, session).equals("4") && saved(reader, second).equals("4"));
+        }
+    }
+
+    private static String saved(Storage reader, Session session) {
+        try {
+            return String.valueOf(reader.data(session.account.active).get("items"));
+        } catch (java.sql.SQLException error) {
+            return "";
+        }
+    }
+
+    @Test
     void changerDeProfilNeDupliqueRien() throws Exception {
         player.getInventory().addItem(new ItemStack(Material.DIAMOND, 5));
         Session session = joinAndCreate("Shadow");

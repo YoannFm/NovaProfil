@@ -2,7 +2,7 @@ package fr.novadev.novaprofil;
 
 import org.bukkit.entity.Player;
 
-/** Joueur connecté. Modifié uniquement sur le thread principal. */
+/** Joueur connecté. Modifié sur le thread du joueur ; sous Folia, d'autres threads le lisent. */
 final class Session {
 
     enum State {
@@ -23,11 +23,11 @@ final class Session {
     volatile Account account;
     /** Le prochain message du joueur est le nom d'un profil. */
     volatile boolean naming;
-    Menus.Menu openMenu;
+    volatile Menus.Menu openMenu;
     /** BUSY, mais le joueur porte encore les données de son profil actif : elles sont à sauvegarder s'il part. */
-    boolean saveOnQuit;
-    long lastSwitch;
-    long lastCombat;
+    volatile boolean saveOnQuit;
+    volatile long lastSwitch;
+    volatile long lastCombat;
 
     Session(Player player) {
         this.player = player;

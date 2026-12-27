@@ -1,4 +1,6 @@
 # Identifiant de CE serveur. En réseau, il doit être différent sur chaque serveur.
+# Vide = nom donné au démarrage (variable NOVA_SERVER_ID ou -Dnova.server-id=...), pour des serveurs renommés à chaque fois.
+# D'autres variables sont possibles : "island-${MON_ID}"
 server-id: serveur1
 
 storage:

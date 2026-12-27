@@ -2,6 +2,7 @@ name: NovaProfil
 version: '${project.version}'
 main: fr.novadev.novaprofil.NovaProfil
 api-version: '1.16'
+folia-supported: true
 author: NovaDev
 description: Plusieurs profils indépendants par compte Minecraft.
 softdepend: [Vault, CMI, eco, LuckPerms, PlaceholderAPI]

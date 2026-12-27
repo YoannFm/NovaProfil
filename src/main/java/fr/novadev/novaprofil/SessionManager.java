@@ -39,7 +39,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
- * Cycle de vie des profils. Le joueur est touché sur le thread principal, la base sur le thread {@link #db}.
+ * Cycle de vie des profils. Le joueur est touché sur son thread (le thread principal, sauf sous Folia), la base sur le thread {@link #db}.
  * Règle anti-duplication : l'ancien profil est écrit et le nouveau sélectionné dans la même transaction,
  * avant de toucher à l'inventaire, et rien n'est sauvegardé tant que le joueur n'est pas READY.
  */
@@ -91,8 +91,10 @@ class SessionManager implements ProfileAPI {
     void setModes(Modes modes) {
         this.modes = modes;
         for (Session session : sessions.values())
-            if (session.state == State.READY)
-                refreshMode(session);
+            onPlayer(session.player, () -> {
+                if (session.state == State.READY)
+                    refreshMode(session);
+            });
     }
 
     Modes modes() {
@@ -135,7 +137,7 @@ class SessionManager implements ProfileAPI {
         }
         Account opened = account;
         session.account = opened;
-        main(() -> opened(session, opened));
+        main(session.player, () -> opened(session, opened));
     }
 
     private void opened(Session session, Account account) {
@@ -260,19 +262,27 @@ class SessionManager implements ProfileAPI {
 
         retry(session, snapshots, () -> {
             Map<String, String> data = storage.activate(account.id, target.getId(), snapshots, player.getName());
-            main(() -> load(session, target, data, adopt, swapExternal, switched));
+            main(player, () -> load(session, target, data, adopt, swapExternal, switched, false));
         });
     }
 
-    private void load(Session session, Profile target, Map<String, String> data, boolean adopt, boolean swapExternal, boolean switched) {
+    private void load(Session session, Profile target, Map<String, String> data, boolean adopt, boolean swapExternal, boolean switched,
+                      boolean respawning) {
         // Parti entre-temps : la base est déjà cohérente, la prochaine connexion chargera le nouveau profil.
         if (!isCurrent(session))
             return;
         Player player = session.player;
         Account account = session.account;
         try {
-            if (player.isDead())
-                player.spigot().respawn();
+            if (player.isDead()) {
+                if (!respawning)
+                    player.spigot().respawn();
+                // Folia le fait réapparaître plus tard ; le charger avant remplirait un joueur mort.
+                if (player.isDead()) {
+                    main(player, () -> load(session, target, data, adopt, swapExternal, switched, true));
+                    return;
+                }
+            }
             if (!adopt)
                 for (ProfileDataHandler handler : handlers)
                     if (!handler.external() || swapExternal)
@@ -290,7 +300,7 @@ class SessionManager implements ProfileAPI {
         // Le joueur reste bloqué jusqu'à ce que la base sache à qui appartient l'argent affiché.
         retry(session, Collections.emptyMap(), () -> {
             storage.setLive(account.id, target.getId());
-            main(() -> {
+            main(session.player, () -> {
                 account.live = target.getId();
                 if (isCurrent(session))
                     ready(session, target, data.get(LOCATION), switched);
@@ -313,9 +323,14 @@ class SessionManager implements ProfileAPI {
         if (!handled)
             sendToDestination(player, location, switched);
         String mode = getMode(profile.getId());
-        for (String command : config.getStringList("commands-on-load"))
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("{player}", player.getName())
-                    .replace("{profile}", profile.getName()).replace("{mode}", mode == null ? "" : mode));
+        for (String command : config.getStringList("commands-on-load")) {
+            String line = command.replace("{player}", player.getName())
+                    .replace("{profile}", profile.getName()).replace("{mode}", mode == null ? "" : mode);
+            if (Folia.ACTIVE)
+                main(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line));
+            else
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line);
+        }
     }
 
     /** Nom affiché et contexte LuckPerms, qui dépendent du mode du profil actif. */
@@ -339,13 +354,20 @@ class SessionManager implements ProfileAPI {
                 return;
             World world = Bukkit.getWorld(parts[6]);
             if (world != null) {
-                player.teleport(new Location(world, Double.parseDouble(parts[1]), Double.parseDouble(parts[2]),
+                teleport(player, new Location(world, Double.parseDouble(parts[1]), Double.parseDouble(parts[2]),
                         Double.parseDouble(parts[3]), Float.parseFloat(parts[4]), Float.parseFloat(parts[5])));
                 return;
             }
         }
         if (!player.performCommand(config.getString("teleport.spawn-command", "spawn")))
-            player.teleport(Bukkit.getWorlds().get(0).getSpawnLocation());
+            teleport(player, Bukkit.getWorlds().get(0).getSpawnLocation());
+    }
+
+    private static void teleport(Player player, Location to) {
+        if (Folia.ACTIVE)
+            Folia.teleport(player, to);
+        else
+            player.teleport(to);
     }
 
     private void block(Session session) {
@@ -388,11 +410,11 @@ class SessionManager implements ProfileAPI {
             try {
                 storage.create(profile, actor);
             } catch (Storage.LockLostException lost) {
-                main(() -> lockLost(session));
+                main(session.player, () -> lockLost(session));
                 return;
             } catch (SQLException error) {
                 failure("CREATE_ERROR", session, "Création de profil impossible", error);
-                main(() -> {
+                main(session.player, () -> {
                     session.saveOnQuit = false;
                     if (isCurrent(session) && before == State.READY) {
                         session.state = before;
@@ -403,7 +425,7 @@ class SessionManager implements ProfileAPI {
                 });
                 return;
             }
-            main(() -> {
+            main(session.player, () -> {
                 account.profiles.add(profile);
                 profiles.put(profile.getId(), profile);
                 publish("changed", account.id);
@@ -452,7 +474,7 @@ class SessionManager implements ProfileAPI {
         long now = System.currentTimeMillis();
         retry(session, snapshots, () -> {
             storage.delete(profile, now, snapshots, player.getName());
-            main(() -> {
+            main(session.player, () -> {
                 Profile deleted = new Profile(profileId, account.id, profile.getName(), profile.getCreatedAt(), Profile.State.DELETED, now,
                         account.find(profileId).getMode());
                 replace(account, deleted);
@@ -497,14 +519,14 @@ class SessionManager implements ProfileAPI {
             try {
                 storage.setMode(profile, mode.id, actor.getName());
             } catch (Storage.LockLostException lost) {
-                main(() -> lockLost(session));
+                main(session.player, () -> lockLost(session));
                 return;
             } catch (SQLException error) {
                 failure("MODE_ERROR", session, "Changement de mode impossible", error);
-                main(() -> send(actor, "error"));
+                main(session.player, () -> send(actor, "error"));
                 return;
             }
-            main(() -> {
+            main(session.player, () -> {
                 replace(account, new Profile(profile.getId(), account.id, profile.getName(), profile.getCreatedAt(),
                         Profile.State.ACTIVE, 0, mode.id));
                 publish("changed", account.id);
@@ -587,30 +609,36 @@ class SessionManager implements ProfileAPI {
 
     /** Un joueur par tick, pour ne pas figer le serveur. */
     void autosave() {
-        Iterator<Session> queue = new ArrayList<>(sessions.values()).iterator();
-        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
-            if (!queue.hasNext()) {
-                task.cancel();
-                return;
-            }
-            Session session = queue.next();
-            if (!isCurrent(session) || session.state != State.READY)
-                return;
-            try {
-                Map<UUID, Map<String, String>> snapshot = Collections.singletonMap(session.account.active, capture(session.player, false));
-                dbExecute(() -> {
-                    try {
-                        storage.save(session.account.id, snapshot);
-                    } catch (Storage.LockLostException lost) {
-                        main(() -> lockLost(session));
-                    } catch (SQLException error) {
-                        failure("SAVE_ERROR", session, "Sauvegarde automatique impossible", error);
-                    }
-                });
-            } catch (Exception error) {
-                failure("SAVE_ERROR", session, "Sauvegarde automatique impossible", error);
-            }
-        }, 1L, 1L);
+        saveNext(new ArrayList<>(sessions.values()).iterator());
+    }
+
+    private void saveNext(Iterator<Session> queue) {
+        if (!queue.hasNext())
+            return;
+        Session session = queue.next();
+        main(session.player, () -> {
+            autosave(session);
+            saveNext(queue);
+        });
+    }
+
+    private void autosave(Session session) {
+        if (!isCurrent(session) || session.state != State.READY)
+            return;
+        try {
+            Map<UUID, Map<String, String>> snapshot = Collections.singletonMap(session.account.active, capture(session.player, false));
+            dbExecute(() -> {
+                try {
+                    storage.save(session.account.id, snapshot);
+                } catch (Storage.LockLostException lost) {
+                    main(session.player, () -> lockLost(session));
+                } catch (SQLException error) {
+                    failure("SAVE_ERROR", session, "Sauvegarde automatique impossible", error);
+                }
+            });
+        } catch (Exception error) {
+            failure("SAVE_ERROR", session, "Sauvegarde automatique impossible", error);
+        }
     }
 
     void renewLocks() {
@@ -625,7 +653,7 @@ class SessionManager implements ProfileAPI {
             held.values().removeIf(session -> !isCurrent(session));
             attempt("Renouvellement des verrous", () -> {
                 for (UUID lost : storage.renew(held.keySet()))
-                    main(() -> lockLost(held.get(lost)));
+                    main(held.get(lost).player, () -> lockLost(held.get(lost)));
             });
         });
     }
@@ -677,7 +705,7 @@ class SessionManager implements ProfileAPI {
                 work.run();
             } catch (Storage.LockLostException lost) {
                 dump(session.account.id, snapshots, lost);
-                main(() -> lockLost(session));
+                main(session.player, () -> lockLost(session));
             } catch (SQLException error) {
                 failure("STORAGE_ERROR", session, "Base indisponible, nouvel essai", error);
                 if (isCurrent(session) && !db.isShutdown())
@@ -699,7 +727,7 @@ class SessionManager implements ProfileAPI {
         Session session = sessions.get(accountId);
         if (type.equals("unlock")) {
             if (session != null && session.account == null)
-                main(() -> {
+                main(session.player, () -> {
                     Player player = session.player;
                     String name = player.getName();
                     boolean legacy = player.hasPlayedBefore();
@@ -951,8 +979,28 @@ class SessionManager implements ProfileAPI {
     }
 
     void main(Runnable task) {
-        if (plugin.isEnabled())
+        if (!plugin.isEnabled())
+            return;
+        if (Folia.ACTIVE)
+            Folia.global(plugin, task);
+        else
             Bukkit.getScheduler().runTask(plugin, task);
+    }
+
+    /** Au tick suivant, sur le thread du joueur. Fait aussi s'il est parti : la tâche vérifie {@link #isCurrent}. */
+    void main(Player player, Runnable task) {
+        if (!Folia.ACTIVE)
+            main(task);
+        else if (plugin.isEnabled())
+            Folia.player(plugin, player, task);
+    }
+
+    /** Tout de suite, sauf sous Folia où l'appelant (console, autre joueur) n'est pas sur le thread de ce joueur. */
+    void onPlayer(Player player, Runnable task) {
+        if (Folia.ACTIVE)
+            main(player, task);
+        else
+            task.run();
     }
 
     private void dbExecute(Runnable task) {

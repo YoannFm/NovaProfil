@@ -5,6 +5,7 @@ import fr.novadev.novaprofil.api.Profile;
 import fr.novadev.novaprofil.api.ProfileAPI;
 import fr.novadev.novaprofil.data.EcoProfiles;
 import fr.novadev.novaprofil.data.EconomyHandler;
+import fr.novadev.novaprofil.data.PaperItems;
 import fr.novadev.novaprofil.data.PermissionHandler;
 import fr.novadev.novaprofil.data.PlayerStateHandler;
 import fr.novadev.novaprofil.data.StatisticHandler;
@@ -38,8 +39,9 @@ public final class NovaProfil extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        PaperItems.install();
         FileConfiguration config = getConfig();
-        String server = config.getString("server-id", "serveur1").replace(";", "_").replace("|", "_");
+        String server = serverId(config.getString("server-id", "")).replace(";", "_").replace("|", "_");
         long lockSeconds = Math.max(30, config.getLong("storage.lock-seconds", 60));
         Storage storage = new Storage(url(config), config.getString("storage.username"), config.getString("storage.password"),
                 server, lockSeconds * 1000);
@@ -86,8 +88,8 @@ public final class NovaProfil extends JavaPlugin {
         Bukkit.getServicesManager().register(ProfileAPI.class, manager, this, ServicePriority.Normal);
         Bukkit.getPluginManager().registerEvents(new ProfileListener(this, manager), this);
         long autosave = Math.max(30, config.getLong("storage.autosave-seconds", 300)) * 20;
-        Bukkit.getScheduler().runTaskTimer(this, manager::autosave, autosave, autosave);
-        Bukkit.getScheduler().runTaskTimer(this, manager::renewLocks, lockSeconds * 5, lockSeconds * 5);
+        repeat(manager::autosave, autosave);
+        repeat(manager::renewLocks, lockSeconds * 5);
         if (config.getBoolean("deletion.automatic-purge"))
             manager.purge(Bukkit.getConsoleSender(), true);
         Bukkit.getOnlinePlayers().forEach(manager::join);
@@ -99,6 +101,14 @@ public final class NovaProfil extends JavaPlugin {
             manager.close();
         if (bus != null)
             bus.close();
+        PaperItems.uninstall();
+    }
+
+    private void repeat(Runnable task, long ticks) {
+        if (Folia.ACTIVE)
+            Folia.timer(this, task, ticks);
+        else
+            Bukkit.getScheduler().runTaskTimer(this, task, ticks, ticks);
     }
 
     private Modes readModes() throws IOException, InvalidConfigurationException {
@@ -211,9 +221,29 @@ public final class NovaProfil extends JavaPlugin {
                 if (mode == manager.modes().of(profile))
                     sender.sendMessage("§eCe profil a déjà ce mode.");
                 else
-                    manager.changeMode(sender, session, profile, mode);
+                    manager.onPlayer(player, () -> manager.changeMode(sender, session, profile, mode));
                 return;
             }
         sender.sendMessage("§cCe joueur n'a pas de profil avec ce nom.");
+    }
+
+    /** Nom écrit, avec des ${VARIABLES}, ou vide : NOVA_SERVER_ID / -Dnova.server-id (serveurs renommés à chaque démarrage). */
+    private String serverId(String configured) {
+        String text = configured == null ? "" : configured.trim();
+        if (text.isEmpty())
+            text = System.getProperty("nova.server-id", "${NOVA_SERVER_ID}");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\$\\{([A-Za-z0-9_.-]+)}").matcher(text);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String value = System.getProperty(m.group(1), System.getenv(m.group(1)));
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(value == null ? "" : value));
+        }
+        text = m.appendTail(out).toString().trim();
+        if (text.isEmpty()) {
+            // Deux serveurs du même nom partageraient leurs verrous : un nom au hasard est sans risque.
+            text = "auto-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+            getLogger().warning("server-id vide et NOVA_SERVER_ID absent : nom de ce démarrage " + text);
+        }
+        return text;
     }
 }

@@ -2,7 +2,7 @@ package fr.novadev.novaprofil.api;
 
 import org.bukkit.entity.Player;
 
-/** Données d'un joueur à séparer par profil. Appelé sur le thread principal. */
+/** Données d'un joueur à séparer par profil. Appelé sur le thread principal ; sous Folia, sur celui du joueur. */
 public interface ProfileDataHandler {
 
     /** Clé unique et stable, 64 caractères au plus. */

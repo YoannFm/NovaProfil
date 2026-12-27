@@ -14,7 +14,7 @@ import java.util.Map;
 public final class StatisticHandler implements ProfileDataHandler {
 
     /** Clé -> { statistique, matériau ou type d'entité ou null }. Rempli au premier usage. */
-    private Map<String, Object[]> known;
+    private volatile Map<String, Object[]> known;
 
     @Override
     public String key() {
@@ -55,8 +55,9 @@ public final class StatisticHandler implements ProfileDataHandler {
     }
 
     private Map<String, Object[]> known(Player player) {
-        if (known != null)
-            return known;
+        Map<String, Object[]> ready = known;
+        if (ready != null)
+            return ready;
         Map<String, Object[]> found = new LinkedHashMap<>();
         for (Statistic statistic : Statistic.values()) {
             switch (statistic.getType()) {
@@ -73,7 +74,8 @@ public final class StatisticHandler implements ProfileDataHandler {
                             test(found, player, statistic.name() + ":" + material.name(), statistic, material);
             }
         }
-        return known = found;
+        known = found;
+        return found;
     }
 
     /** Garde seulement les combinaisons que cette version de Minecraft accepte. */
