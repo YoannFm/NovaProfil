@@ -49,7 +49,7 @@ Le code, les versions publiées et leurs notes sont sur [github.com/YoannFM/Nova
 
 # Licence et distribution
 
-Aucune licence n'est encore rédigée pour NovaProfil. Tant qu'il n'y en a pas, le dépôt ne précise pas les droits d'utilisation, de modification et de redistribution : demandez à l'éditeur, NovaDev.
+NovaProfil est sous licence GPL-3.0 : tout le monde peut l'utiliser, le modifier et le redistribuer, à condition de fournir le code source sous la même licence. Il est fourni sans garantie. Le texte complet est dans le fichier `LICENSE` du dépôt.
 
 Les versions adaptées de SuperiorSkyblock2, DeluxeBazaar et DeluxeAuctions sont des projets séparés, non officiels, sous licence GPL-3.0 comme leurs originaux.
 

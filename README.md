@@ -114,3 +114,9 @@ mvn package
 ```
 
 Le jar est créé dans `target/`.
+
+## Licence
+
+Copyright (C) 2026 YoannFM (NovaDev)
+
+NovaProfil est sous licence [GPL-3.0](LICENSE) : tout le monde peut l'utiliser, le modifier et le redistribuer, à condition de fournir le code source sous la même licence. Il est fourni sans garantie.
