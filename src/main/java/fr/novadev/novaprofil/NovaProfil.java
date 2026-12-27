@@ -232,18 +232,25 @@ public final class NovaProfil extends JavaPlugin {
         String text = configured == null ? "" : configured.trim();
         if (text.isEmpty())
             text = System.getProperty("nova.server-id", "${NOVA_SERVER_ID}");
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\$\\{([A-Za-z0-9_.-]+)}").matcher(text);
-        StringBuffer out = new StringBuffer();
-        while (m.find()) {
-            String value = System.getProperty(m.group(1), System.getenv(m.group(1)));
-            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(value == null ? "" : value));
-        }
-        text = m.appendTail(out).toString().trim();
+        text = resolve(text, name -> System.getProperty(name, System.getenv(name)));
         if (text.isEmpty()) {
             // Deux serveurs du même nom partageraient leurs verrous : un nom au hasard est sans risque.
             text = "auto-" + java.util.UUID.randomUUID().toString().substring(0, 8);
-            getLogger().warning("server-id vide et NOVA_SERVER_ID absent : nom de ce démarrage " + text);
+            getLogger().warning("server-id vide, ou variable absente (NOVA_SERVER_ID par défaut) : nom de ce démarrage " + text);
         }
         return text;
+    }
+
+    /** Remplace les ${VARIABLES}. Vide s'il en manque une : « island- » serait le même nom sur tous les serveurs. */
+    static String resolve(String text, java.util.function.UnaryOperator<String> variables) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\$\\{([A-Za-z0-9_.-]+)}").matcher(text);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String value = variables.apply(m.group(1));
+            if (value == null || value.trim().isEmpty())
+                return "";
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(value));
+        }
+        return m.appendTail(out).toString().trim();
     }
 }
