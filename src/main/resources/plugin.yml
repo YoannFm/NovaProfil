@@ -5,7 +5,9 @@ api-version: '1.16'
 folia-supported: true
 author: NovaDev
 description: Plusieurs profils indépendants par compte Minecraft.
-softdepend: [Vault, CMI, eco, LuckPerms, PlaceholderAPI]
+softdepend: [Vault, CMI, eco, LuckPerms, PlaceholderAPI, Aurora]
+# Version de l'API d'Aurora utilisée, sinon il avertit au démarrage.
+aurora-api: 3
 libraries:
   - redis.clients:jedis:5.2.0
 

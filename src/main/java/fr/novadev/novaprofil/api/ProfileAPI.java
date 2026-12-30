@@ -2,6 +2,7 @@ package fr.novadev.novaprofil.api;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * API de NovaProfil, à récupérer avec {@code Bukkit.getServicesManager().load(ProfileAPI.class)}.
@@ -40,4 +41,10 @@ public interface ProfileAPI {
 
     /** Ajoute des données à séparer par profil. À appeler au démarrage, avant la connexion des joueurs. */
     void registerDataHandler(ProfileDataHandler handler);
+
+    /**
+     * Ajoute des lignes sous chaque profil du menu (codes couleur `&` acceptés). Appelé à chaque ouverture du menu,
+     * sur le thread du joueur : la fonction doit répondre depuis la mémoire. Liste vide = rien à afficher.
+     */
+    void registerLoreProvider(Function<Profile, List<String>> provider);
 }

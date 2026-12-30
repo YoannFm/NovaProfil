@@ -63,6 +63,7 @@ final class Menus {
                 ItemStack item = item(manager, config, "menu." + (overflow ? "overflow" : active ? "active" : "profile"), profile);
                 List<Modes.Mode> conversions = overflow ? Collections.emptyList() : manager.modes().conversions(session.player, profile);
                 addLore(manager, item, "mode-lore", profile);
+                addLines(manager, item, manager.extraLore(profile), profile);
                 if (!conversions.isEmpty())
                     addLore(manager, item, "convert-lore", profile);
                 menu.set(slot, item, click -> {
@@ -178,11 +179,14 @@ final class Menus {
 
     /** Lignes de modes.yml ajoutées sous un profil. */
     private static void addLore(SessionManager manager, ItemStack item, String key, Profile profile) {
-        if (!manager.modes().enabled)
-            return;
+        if (manager.modes().enabled)
+            addLines(manager, item, manager.modes().config.getStringList("menu." + key), profile);
+    }
+
+    private static void addLines(SessionManager manager, ItemStack item, List<String> lines, Profile profile) {
         ItemMeta meta = item.getItemMeta();
         List<String> lore = meta.hasLore() ? meta.getLore() : new ArrayList<>();
-        for (String line : manager.modes().config.getStringList("menu." + key))
+        for (String line : lines)
             lore.add(fill(manager, line, profile));
         meta.setLore(lore);
         item.setItemMeta(meta);

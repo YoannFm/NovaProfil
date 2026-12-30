@@ -59,6 +59,10 @@ data:
   economy-starting-balance: 0
   # Données d'EcoSkills, EcoPets, EcoQuests, EcoCollections, EcoBits... séparées par profil.
   eco: true
+  # Données d'Aurora et de ses plugins (stash, quêtes, collections...) séparées par profil.
+  # Il faut une version d'Aurora qui connaît les profils. Ce qui reste commun se règle dans la config d'Aurora.
+  # Aurora n'attend pas deletion.retention-days : voir plus bas.
+  aurora: true
   # Permissions LuckPerms propres à chaque profil : celles que donnent les quêtes, par exemple.
   # * remplace n'importe quoi. Exemple : permissions: ['shopsword', 'quete.*']
   # Les grades, et les permissions absentes de cette liste, restent communs au compte.
@@ -77,6 +81,10 @@ teleport:
 commands-on-load: []
 
 deletion:
+  # Un profil supprimé est gardé ce nombre de jours avant de pouvoir être purgé.
+  # Aurora, lui, efface tout de suite ses propres données (stash, quêtes, collections...) d'un profil supprimé.
+  # Pour les garder aussi : profiles.delete-data-with-profile: false dans la config d'Aurora. Elles ne sont alors
+  # jamais effacées, même après la purge.
   retention-days: 180
   automatic-purge: false
 

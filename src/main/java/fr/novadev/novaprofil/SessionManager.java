@@ -30,12 +30,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 
 /**
@@ -51,6 +54,7 @@ class SessionManager implements ProfileAPI {
 
     private static final String LOCATION = "location";
     private static final int RETRY_SECONDS = 3;
+    private static final int PRELOAD_SECONDS = 3;
 
     private final Plugin plugin;
     private final Storage storage;
@@ -60,6 +64,7 @@ class SessionManager implements ProfileAPI {
     private final Map<UUID, Account> accounts = new ConcurrentHashMap<>();
     private final Map<UUID, Profile> profiles = new ConcurrentHashMap<>();
     private final List<ProfileDataHandler> handlers = new ArrayList<>();
+    private final List<Function<Profile, List<String>>> loreProviders = new CopyOnWriteArrayList<>();
     private volatile FileConfiguration config;
     private volatile RedisBus bus;
     private volatile Modes modes;
@@ -110,6 +115,21 @@ class SessionManager implements ProfileAPI {
     }
 
     // ---------------------------------------------------------------- connexion
+
+    /**
+     * Relit le compte avant la connexion : le joueur a pu changer de profil sur un autre serveur, et d'autres plugins
+     * demandent son profil dès son arrivée. Attend la réponse, donc jamais sur le thread principal.
+     */
+    void preload(UUID accountId) {
+        CountDownLatch done = new CountDownLatch(1);
+        reread(accountId, done::countDown);
+        try {
+            // Trop long : il se connecte quand même, open() relira le compte.
+            done.await(PRELOAD_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
 
     void join(Player player) {
         Session session = new Session(player);
@@ -269,8 +289,10 @@ class SessionManager implements ProfileAPI {
     private void load(Session session, Profile target, Map<String, String> data, boolean adopt, boolean swapExternal, boolean switched,
                       boolean respawning) {
         // Parti entre-temps : la base est déjà cohérente, la prochaine connexion chargera le nouveau profil.
-        if (!isCurrent(session))
+        if (!isCurrent(session)) {
+            session.account.active = target.getId();
             return;
+        }
         Player player = session.player;
         Account account = session.account;
         try {
@@ -368,6 +390,13 @@ class SessionManager implements ProfileAPI {
             Folia.teleport(player, to);
         else
             player.teleport(to);
+    }
+
+    /** Au tick suivant : appelé pendant un évènement, le chargement en cours doit d'abord se terminer. */
+    void kick(UUID accountId) {
+        Session session = sessions.get(accountId);
+        if (session != null)
+            main(session.player, () -> session.player.kickPlayer(message("error")));
     }
 
     private void block(Session session) {
@@ -735,18 +764,21 @@ class SessionManager implements ProfileAPI {
                 });
             return;
         }
-        if (session != null)
-            return;
-        dbExecute(() -> attempt("Actualisation de " + accountId, () -> {
-            Account fresh = storage.read(accountId).get(accountId);
-            if (fresh != null)
-                main(() -> refresh(fresh));
-        }));
+        if (session == null)
+            reread(accountId, () -> {
+            });
     }
 
-    private void refresh(Account fresh) {
-        if (!sessions.containsKey(fresh.id))
-            cacheAndNotify(fresh);
+    /** Relit un compte sans session ici, puis lance {@code done} sur le thread principal. */
+    private void reread(UUID accountId, Runnable done) {
+        dbExecute(() -> attempt("Actualisation de " + accountId, () -> {
+            Account fresh = storage.read(accountId).get(accountId);
+            main(() -> {
+                if (fresh != null && !sessions.containsKey(accountId))
+                    cacheAndNotify(fresh);
+                done.run();
+            });
+        }));
     }
 
     /** Annonce aussi les profils créés ou supprimés sur un autre serveur depuis la dernière lecture. */
@@ -918,6 +950,24 @@ class SessionManager implements ProfileAPI {
         if (handler.key().equals(LOCATION))
             throw new IllegalArgumentException("Clé réservée : " + LOCATION);
         handlers.add(handler);
+    }
+
+    @Override
+    public void registerLoreProvider(Function<Profile, List<String>> provider) {
+        loreProviders.add(provider);
+    }
+
+    /** Lignes des autres plugins sous un profil. Un plugin en erreur n'empêche pas d'ouvrir le menu. */
+    List<String> extraLore(Profile profile) {
+        List<String> lore = new ArrayList<>();
+        for (Function<Profile, List<String>> provider : loreProviders) {
+            try {
+                lore.addAll(provider.apply(profile));
+            } catch (RuntimeException | LinkageError error) {
+                plugin.getLogger().log(Level.WARNING, "Lignes de menu d'un autre plugin ignorées", error);
+            }
+        }
+        return lore;
     }
 
     // ---------------------------------------------------------------- outils

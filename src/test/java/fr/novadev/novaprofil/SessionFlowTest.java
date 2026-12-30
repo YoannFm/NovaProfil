@@ -49,6 +49,7 @@ class SessionFlowTest {
     private String money = "100";
     private boolean failLoad;
     private boolean playedBefore;
+    private String kicked;
     private final Queue<Runnable> mainThread = new ConcurrentLinkedQueue<>();
 
     @BeforeEach
@@ -69,6 +70,11 @@ class SessionFlowTest {
             @Override
             public boolean hasPlayedBefore() {
                 return playedBefore;
+            }
+
+            @Override
+            public void kickPlayer(String message) {
+                kicked = message;
             }
 
             @Override
@@ -161,7 +167,7 @@ class SessionFlowTest {
                 task.run();
             Thread.sleep(5);
         }
-        assertTrue(condition.getAsBoolean(), "délai dépassé, état : " + manager.session(player).state);
+        assertTrue(condition.getAsBoolean(), () -> "délai dépassé, état : " + (manager.session(player) == null ? "parti" : manager.session(player).state));
     }
 
     private Session join() throws InterruptedException {
@@ -333,6 +339,53 @@ class SessionFlowTest {
         select(again, first);
         assertEquals(5, diamonds());
         assertEquals("100", money);
+    }
+
+    @Test
+    void leProfilSelectionneResteJusteApresUnDepartPendantLeChangement() throws Exception {
+        Session session = joinAndCreate("Shadow");
+        Profile second = addProfile(session, "Frost");
+        manager.select(session, second.getId());
+        manager.quit(player);
+        await(() -> second.equals(manager.getSelectedProfile(player.getUniqueId())));
+    }
+
+    @Test
+    void leCompteEstReluAvantLaConnexion() throws Exception {
+        UUID id = player.getUniqueId();
+        Session session = joinAndCreate("Shadow");
+        Profile second = addProfile(session, "Frost");
+        UUID first = session.account.active;
+        manager.quit(player);
+        // Un autre serveur, sans Redis : le joueur y change de profil et y supprime l'ancien.
+        try (Storage elsewhere = new Storage("jdbc:sqlite:" + dir.resolve("t.db"), "", "", "s2", 60_000)) {
+            Account[] opened = new Account[1];
+            await(() -> {
+                try {
+                    return (opened[0] = elsewhere.open(id, "YoannFM", false)) != null;
+                } catch (java.sql.SQLException busy) {
+                    return false;
+                }
+            });
+            elsewhere.activate(id, second.getId(), new HashMap<>(), "YoannFM");
+            elsewhere.delete(opened[0].find(first), 1, new HashMap<>(), "YoannFM");
+        }
+        assertEquals(first, manager.getSelectedProfile(id).getId());
+
+        Thread login = new Thread(() -> manager.preload(id));
+        login.start();
+        await(() -> !login.isAlive());
+        assertEquals(second.getId(), manager.getSelectedProfile(id).getId());
+        assertFalse(manager.getProfile(first).isUsable());
+    }
+
+    @Test
+    void unComptePerduEstExpulse() throws Exception {
+        joinAndCreate("Shadow");
+        manager.kick(player.getUniqueId());
+        assertNull(kicked, "pas pendant l'évènement en cours");
+        await(() -> kicked != null);
+        manager.kick(UUID.randomUUID());
     }
 
     @Test

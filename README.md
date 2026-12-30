@@ -14,9 +14,12 @@ Documentation complète : [PDF](docs/pdf/NovaProfil%20-%20Documentation%20comple
 | Statistiques Minecraft | `data.statistics` |
 | Argent | `data.economy`, avec Vault |
 | EcoSkills, EcoPets, EcoQuests, EcoCollections, EcoBits... | `data.eco`, avec eco |
+| Aurora, AuroraQuests, AuroraCollections... | `data.aurora`, avec une version d'Aurora qui connaît les profils |
 | Permissions choisies, par exemple celles gagnées en quête | `data.permissions`, avec LuckPerms |
 
 Les grades et les autres permissions restent communs au compte.
+
+Un profil supprimé est gardé `deletion.retention-days` jours (180 par défaut). Aurora efface tout de suite ses propres données : pour les garder, mets `profiles.delete-data-with-profile: false` dans sa configuration. Elles ne sont alors jamais effacées, même après la purge.
 
 ## Modes de jeu
 
@@ -44,7 +47,7 @@ Il faut un serveur Spigot, Paper ou Folia. Versions visées : 1.17 à 26.x.
 
 Sous Folia, le Vault d'origine ne se charge pas : prends [Vault 1.7.3-folia](https://github.com/YoannFM/Vault/releases), ou un plugin d'économie qui sépare l'argent lui-même avec l'API (NovaEssentials le fait).
 
-Vault, LuckPerms, PlaceholderAPI et eco sont facultatifs. Par défaut, un joueur déjà connu du serveur reçoit un premier profil qui garde ses données.
+Vault, LuckPerms, PlaceholderAPI, eco et Aurora sont facultatifs. Par défaut, un joueur déjà connu du serveur reçoit un premier profil qui garde ses données.
 
 **Fais une sauvegarde du serveur avant la première installation.**
 
@@ -104,6 +107,8 @@ if (profile != null && api.isFeatureBlocked(profile.getId(), "bazaar")) {
 ```
 
 `registerDataHandler(ProfileDataHandler)` permet à ton plugin de séparer ses propres données par profil. Appelle-le au démarrage, avant la connexion des joueurs.
+
+`registerLoreProvider(Function<Profile, List<String>>)` ajoute des lignes sous chaque profil du menu `/profile` (depuis la 1.2.0).
 
 ## Compilation
 

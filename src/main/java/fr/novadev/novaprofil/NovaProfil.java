@@ -3,6 +3,7 @@ package fr.novadev.novaprofil;
 import fr.novadev.novaprofil.Session.State;
 import fr.novadev.novaprofil.api.Profile;
 import fr.novadev.novaprofil.api.ProfileAPI;
+import fr.novadev.novaprofil.data.AuroraProfiles;
 import fr.novadev.novaprofil.data.EcoProfiles;
 import fr.novadev.novaprofil.data.EconomyHandler;
 import fr.novadev.novaprofil.data.PaperItems;
@@ -71,6 +72,9 @@ public final class NovaProfil extends JavaPlugin {
                 && EcoProfiles.install(this, manager::dataId);
         if (config.getBoolean("data.economy", true) && Bukkit.getPluginManager().getPlugin("Vault") != null)
             manager.registerDataHandler(new EconomyHandler(config.getDouble("data.economy-starting-balance"), ecoSeparated));
+
+        if (config.getBoolean("data.aurora", true) && Bukkit.getPluginManager().isPluginEnabled("Aurora"))
+            AuroraProfiles.install(this, manager, manager::kick);
 
         if (config.getBoolean("redis.enabled")) {
             bus = new RedisBus(config.getString("redis.host", "localhost"), config.getInt("redis.port", 6379),
